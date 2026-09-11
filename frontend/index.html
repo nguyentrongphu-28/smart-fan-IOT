@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Fan IoT – Dashboard</title>
+  <meta name="description" content="Bảng điều khiển thông minh IoT theo dõi nhiệt độ, độ ẩm và tốc độ quạt theo thời gian thực." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- ========== HEADER ========== -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">🌀</span>
+        <span class="logo-text">SmartFan <span class="logo-accent">IoT</span></span>
+      </div>
+      <div class="header-right">
+        <span id="conn-badge" class="badge badge--connecting">● Đang kết nối…</span>
+        <span class="clock" id="clock"></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========== MAIN ========== -->
+  <main class="container">
+
+    <!-- ── KPI CARDS ── -->
+    <section class="kpi-grid" aria-label="Chỉ số cảm biến">
+      <article class="card card--temp" id="card-temp">
+        <div class="card-icon">🌡️</div>
+        <div class="card-body">
+          <span class="card-label">Nhiệt độ trong nhà</span>
+          <span class="card-value" id="val-temp">--</span>
+          <span class="card-unit">°C</span>
+        </div>
+        <div class="card-bg-glow glow-red"></div>
+      </article>
+
+      <article class="card card--humid" id="card-humid">
+        <div class="card-icon">💧</div>
+        <div class="card-body">
+          <span class="card-label">Độ ẩm trong nhà</span>
+          <span class="card-value" id="val-humid">--</span>
+          <span class="card-unit">%</span>
+        </div>
+        <div class="card-bg-glow glow-blue"></div>
+      </article>
+
+      <article class="card card--fan" id="card-fan">
+        <div class="card-icon">🌀</div>
+        <div class="card-body">
+          <span class="card-label">Tốc độ quạt</span>
+          <span class="card-value" id="val-fan">--</span>
+          <span class="card-unit">%</span>
+        </div>
+        <div class="card-bg-glow glow-teal"></div>
+      </article>
+
+      <article class="card card--time" id="card-time">
+        <div class="card-icon">🕒</div>
+        <div class="card-body">
+          <span class="card-label">Cập nhật lúc</span>
+          <span class="card-value card-value--sm" id="val-time">--</span>
+        </div>
+        <div class="card-bg-glow glow-purple"></div>
+      </article>
+    </section>
+
+    <!-- ── MODE & CONTROL ── -->
+    <section class="control-section" aria-label="Điều khiển quạt">
+      <div class="section-header">
+        <h2 class="section-title">Điều khiển quạt</h2>
+        <div class="mode-toggle">
+          <label class="ai-toggle" title="Bật/Tắt chế độ AI tự động">
+            <span class="ai-toggle__label ai-toggle__label--left">✋ THỦ CÔNG</span>
+            <div class="ai-toggle__track" id="ai-toggle-track">
+              <input type="checkbox" id="ai-toggle-cb" checked onchange="handleAIToggle(this.checked)" />
+              <span class="ai-toggle__thumb"></span>
+            </div>
+            <span class="ai-toggle__label ai-toggle__label--right" id="ai-toggle-text">🤖 AI BẬT</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="manual-panel" class="manual-panel hidden">
+        <label class="slider-label" for="fan-slider">
+          Tốc độ thủ công: <strong id="slider-display">50</strong>%
+        </label>
+        <div class="slider-row">
+          <input
+            type="range"
+            id="fan-slider"
+            min="0" max="100" value="50" step="5"
+            oninput="updateSliderDisplay(this.value)"
+          />
+          <button class="btn btn--send" id="btn-send-speed" onclick="sendFanSpeed()">Gửi lệnh ▶</button>
+        </div>
+        <div class="fan-speed-labels">
+          <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
+        </div>
+      </div>
+
+      <div class="fan-gauge-row">
+        <div class="fan-gauge-wrap">
+          <canvas id="fan-gauge" width="200" height="120" aria-label="Đồng hồ tốc độ quạt"></canvas>
+          <div class="gauge-center-text">
+            <span id="gauge-val">0</span>%
+          </div>
+        </div>
+        <div class="status-info">
+          <div class="info-row"><span class="info-key">Chế độ:</span><span class="info-val" id="info-mode">--</span></div>
+          <div class="info-row"><span class="info-key">Mục tiêu nhiệt độ:</span><span class="info-val" id="info-target">--</span></div>
+          <div class="info-divider"></div>
+          <div class="info-group-label">🏠 Trong nhà (DB)</div>
+          <div class="info-row"><span class="info-key">Nhiệt độ:</span><span class="info-val info-val--red" id="info-indoor-temp">--</span></div>
+          <div class="info-row"><span class="info-key">Độ ẩm:</span><span class="info-val info-val--blue" id="info-indoor-humid">--</span></div>
+          <div class="info-divider"></div>
+          <div class="info-group-label">🌤️ Ngoài trời (API)</div>
+          <div class="info-row"><span class="info-key">Nhiệt độ:</span><span class="info-val" id="info-outdoor">--</span></div>
+          <div class="info-row"><span class="info-key">Độ ẩm:</span><span class="info-val" id="info-outdoor-rh">--</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── VOICE CONTROL ── -->
+    <section class="voice-section" aria-label="Điều khiển giọng nói">
+      <div class="section-header">
+        <h2 class="section-title">🎤 Điều khiển giọng nói</h2>
+        <span class="voice-badge">Hoạt động mọi chế độ</span>
+      </div>
+      <div class="voice-control-card" id="voice-control-card">
+        <button id="voice-btn" class="btn-voice" title="Điều khiển bằng giọng nói tiếng Việt" aria-label="Bắt đầu nhận dạng giọng nói">
+          <span class="mic-icon" id="mic-icon">🎤</span>
+          <span class="mic-ripple"></span>
+          <span class="mic-ripple mic-ripple--2"></span>
+        </button>
+        <div class="voice-info">
+          <p class="voice-hint">🗣️ Nói lệnh điều khiển quạt bằng tiếng Việt</p>
+          <p id="voice-status" class="voice-status">Nhấn mic để bắt đầu nghe…</p>
+          <div class="voice-examples">
+            <span class="voice-chip">"tắt quạt"</span>
+            <span class="voice-chip">"năm mươi"</span>
+            <span class="voice-chip">"tối đa"</span>
+            <span class="voice-chip">"75%"</span>
+            <span class="voice-chip voice-chip--auto">"bật auto"</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── CHARTS ── -->
+    <section class="chart-section" aria-label="Biểu đồ lịch sử">
+      <div class="section-header">
+        <h2 class="section-title">Biểu đồ lịch sử</h2>
+        <select id="history-limit" class="select" onchange="fetchHistory()">
+          <option value="20">20 điểm</option>
+          <option value="50" selected>50 điểm</option>
+          <option value="100">100 điểm</option>
+        </select>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-card">
+          <h3 class="chart-title">🌡️ Nhiệt độ (°C)</h3>
+          <canvas id="chart-temp" height="200"></canvas>
+        </div>
+        <div class="chart-card">
+          <h3 class="chart-title">💧 Độ ẩm (%)</h3>
+          <canvas id="chart-humid" height="200"></canvas>
+        </div>
+        <div class="chart-card chart-card--wide">
+          <h3 class="chart-title">🌀 Tốc độ quạt (%)</h3>
+          <canvas id="chart-fan" height="200"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── HISTORY TABLE ── -->
+    <section class="table-section" aria-label="Bảng dữ liệu lịch sử">
+      <div class="section-header">
+        <h2 class="section-title">Bảng dữ liệu</h2>
+        <button class="btn btn--outline" onclick="fetchHistory()">🔄 Làm mới</button>
+      </div>
+      <div class="table-wrapper">
+        <table class="data-table" id="history-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>🕒 Thời gian</th>
+              <th>🌡️ Nhiệt độ (°C)</th>
+              <th>💧 Độ ẩm (%)</th>
+              <th>🌀 Tốc độ quạt (%)</th>
+              <th>🌤️ Ngoài trời (°C)</th>
+              <th>💦 Độ ẩm NT (%)</th>
+            </tr>
+          </thead>
+          <tbody id="history-body">
+            <tr><td colspan="7" class="empty-row">Đang tải dữ liệu…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========== TOAST ========== -->
+  <div id="toast" class="toast" role="alert" aria-live="polite"></div>
+
+  <!-- ========== SCRIPTS ========== -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
