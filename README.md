@@ -101,4 +101,4 @@ Testing confirmed stable ESP32–MQTT–backend connectivity, accurate execution
 
 ## License
 
-Add your license here (e.g., MIT).
+This project is licensed under the [MIT License](./LICENSE).
